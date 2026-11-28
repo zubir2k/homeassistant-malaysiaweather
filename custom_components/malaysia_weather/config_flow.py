@@ -5,7 +5,6 @@ import logging
 from typing import Any
 
 import voluptuous as vol
-
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
@@ -26,6 +25,8 @@ from homeassistant.helpers.update_coordinator import UpdateFailed
 
 from .const import (
     CONF_API_KEY,
+    CONF_FLOOD_STATE,
+    CONF_FLOOD_STATIONS,
     CONF_LOCATION_ID,
     CONF_LOCATION_NAME,
     CONF_MARINE_AREA,
@@ -38,9 +39,16 @@ from .const import (
     CONF_MET_STATION_ID,
     DOMAIN,
     FORECAST_URL,
+    NO_FLOOD_STATE,
 )
 from .coordinator import async_clear_met_issues, async_fetch_json
-from .met import MetAuthError, MetClient, MetError, distance_km
+from .met import (
+    PUBLIC_INFO_BANJIR_STATES,
+    MetAuthError,
+    MetClient,
+    MetError,
+    distance_km,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -217,14 +225,16 @@ class MalaysiaWeatherOptionsFlow(OptionsFlow):
         self._new_options: dict[str, Any] = {}
         self._waters: dict[str, str] = {}
         self._nearest: str | None = None
+        self._flood_state: str | None = None
+        self._flood_stations: dict[str, str] = {}
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Location and optional MET API key."""
+        """Location and optional MET API key, or flood options for Warnings & Imagery."""
         entry = self.config_entry
         if CONF_LOCATION_ID not in entry.data:
-            return self.async_abort(reason="cannot_configure")
+            return await self.async_step_flood_state()
 
         errors: dict[str, str] = {}
         try:
@@ -332,6 +342,104 @@ class MalaysiaWeatherOptionsFlow(OptionsFlow):
         # Reload so the coordinators use the new location and key right away
         self.hass.config_entries.async_schedule_reload(entry.entry_id)
         return self.async_create_entry(data=self._new_options)
+
+    async def async_step_flood_state(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose a state for JPS PublicInfoBanjir flood monitoring (or disable)."""
+        entry = self.config_entry
+        if user_input is not None:
+            state = user_input.get(CONF_FLOOD_STATE) or NO_FLOOD_STATE
+            if state == NO_FLOOD_STATE:
+                options = {
+                    k: v
+                    for k, v in entry.options.items()
+                    if k not in (CONF_FLOOD_STATE, CONF_FLOOD_STATIONS)
+                }
+                self.hass.config_entries.async_update_entry(entry, options=options)
+                self.hass.config_entries.async_schedule_reload(entry.entry_id)
+                return self.async_create_entry(data=options)
+            self._flood_state = state
+            return await self.async_step_flood_stations()
+
+        current = entry.options.get(CONF_FLOOD_STATE) or NO_FLOOD_STATE
+        options = [SelectOptionDict(value=NO_FLOOD_STATE, label="Disabled")] + [
+            SelectOptionDict(value=code, label=name)
+            for code, name in sorted(PUBLIC_INFO_BANJIR_STATES.items(), key=lambda kv: kv[1])
+        ]
+        return self.async_show_form(
+            step_id="flood_state",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_FLOOD_STATE, default=current): SelectSelector(
+                        SelectSelectorConfig(
+                            options=options, mode=SelectSelectorMode.DROPDOWN, sort=False
+                        )
+                    )
+                }
+            ),
+        )
+
+    async def async_step_flood_stations(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose river stations in the selected state."""
+        entry = self.config_entry
+        state = self._flood_state or entry.options.get(CONF_FLOOD_STATE)
+        if not state:
+            return await self.async_step_flood_state()
+
+        if not self._flood_stations:
+            try:
+                stations = await MetClient(self.hass).async_get_flood_water_levels(state)
+            except MetError as err:
+                _LOGGER.debug("Could not load PublicInfoBanjir stations for %s: %s", state, err)
+                return self.async_abort(reason="cannot_connect")
+            self._flood_stations = {
+                s.station_id: f"{s.name} ({s.district})" if s.district else s.name
+                for s in sorted(stations, key=lambda s: (s.district, s.name))
+            }
+
+        if user_input is not None:
+            selected = [
+                sid for sid in (user_input.get(CONF_FLOOD_STATIONS) or [])
+                if sid in self._flood_stations
+            ]
+            options = {
+                **entry.options,
+                CONF_FLOOD_STATE: state,
+                CONF_FLOOD_STATIONS: selected,
+            }
+            self.hass.config_entries.async_update_entry(entry, options=options)
+            self.hass.config_entries.async_schedule_reload(entry.entry_id)
+            return self.async_create_entry(data=options)
+
+        current_stations = [
+            sid
+            for sid in (entry.options.get(CONF_FLOOD_STATIONS) or [])
+            if sid in self._flood_stations
+        ]
+        options = [
+            SelectOptionDict(value=sid, label=label)
+            for sid, label in self._flood_stations.items()
+        ]
+        return self.async_show_form(
+            step_id="flood_stations",
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(
+                        CONF_FLOOD_STATIONS, default=current_stations
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=options,
+                            mode=SelectSelectorMode.DROPDOWN,
+                            multiple=True,
+                            sort=False,
+                        )
+                    )
+                }
+            ),
+        )
 
 
 def _nearest_waters(waters: list[dict[str, Any]], data: dict[str, Any]) -> str | None:

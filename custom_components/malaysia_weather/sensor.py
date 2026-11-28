@@ -3,13 +3,15 @@ from __future__ import annotations
 
 from typing import Any
 
+from homeassistant.components.sensor import SensorEntity, SensorStateClass
+from homeassistant.const import UnitOfLength
 from homeassistant.core import HomeAssistant
-from homeassistant.components.sensor import SensorEntity
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import ATTRIBUTION
+from .const import ATTRIBUTION, CONF_FLOOD_STATIONS, FLOOD_ATTRIBUTION
 from .coordinator import (
+    FloodCoordinator,
     MalaysiaWeatherConfigEntry,
     MalaysiaWeatherCoordinator,
     WarningsRuntimeData,
@@ -35,12 +37,14 @@ async def async_setup_entry(
     runtime = entry.runtime_data
     if not isinstance(runtime, WarningsRuntimeData):
         return
-    async_add_entities(
-        [
-            WeatherWarningSensor(runtime.warnings, entry),
-            EarthquakeWarningSensor(runtime.earthquake, entry),
-        ]
-    )
+    entities: list[SensorEntity] = [
+        WeatherWarningSensor(runtime.warnings, entry),
+        EarthquakeWarningSensor(runtime.earthquake, entry),
+    ]
+    if runtime.flood is not None:
+        for station_id in entry.options.get(CONF_FLOOD_STATIONS) or []:
+            entities.append(FloodWaterLevelSensor(runtime.flood, entry, station_id))
+    async_add_entities(entities)
 
 
 class _WarningsSensor(CoordinatorEntity[MalaysiaWeatherCoordinator], SensorEntity):
@@ -108,4 +112,62 @@ class EarthquakeWarningSensor(_WarningsSensor):
             "location": latest.get("location_original"),
             "distance_from_malaysia": latest.get("n_distancemas"),
             "datetime": latest.get("localdatetime"),
+        }
+
+
+class FloodWaterLevelSensor(CoordinatorEntity[FloodCoordinator], SensorEntity):
+    """Live river water level sensor from JPS PublicInfoBanjir."""
+
+    _attr_has_entity_name = True
+    _attr_attribution = FLOOD_ATTRIBUTION
+    _attr_icon = "mdi:waves-arrow-up"
+    _attr_native_unit_of_measurement = UnitOfLength.METERS
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 2
+
+    def __init__(
+        self,
+        coordinator: FloodCoordinator,
+        entry: MalaysiaWeatherConfigEntry,
+        station_id: str,
+    ) -> None:
+        """Initialize the flood water level sensor."""
+        super().__init__(coordinator)
+        self._station_id = station_id
+        self._attr_unique_id = f"malaysia_weather_flood_{station_id}"
+        self._attr_device_info = warnings_device_info(entry)
+        station = (coordinator.data or {}).get(station_id)
+        label = station.name if station else station_id
+        self._attr_name = f"{label} water level"
+
+    @property
+    def _station(self):
+        return (self.coordinator.data or {}).get(self._station_id)
+
+    @property
+    def available(self) -> bool:
+        """Available when coordinator succeeded and station is present."""
+        return super().available and self._station is not None
+
+    @property
+    def native_value(self) -> float | None:
+        station = self._station
+        return station.water_level if station else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        station = self._station
+        if not station:
+            return {}
+        return {
+            "station_id": station.station_id,
+            "status": station.status,
+            "district": station.district,
+            "main_basin": station.main_basin,
+            "sub_basin": station.sub_basin,
+            "normal_level": station.normal_level,
+            "alert_level": station.alert_level,
+            "warning_level": station.warning_level,
+            "danger_level": station.danger_level,
+            "last_updated": station.last_updated.isoformat() if station.last_updated else None,
         }

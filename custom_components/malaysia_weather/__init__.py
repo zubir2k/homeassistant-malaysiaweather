@@ -8,8 +8,18 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 
-from .const import CONF_API_KEY, CONF_LOCATION_ID, CONF_MET_OBSERVATION, DOMAIN, SATELLITE_URLS
+from .const import (
+    CONF_API_KEY,
+    CONF_FLOOD_STATE,
+    CONF_FLOOD_STATIONS,
+    CONF_LOCATION_ID,
+    CONF_MET_OBSERVATION,
+    DOMAIN,
+    NO_FLOOD_STATE,
+    SATELLITE_URLS,
+)
 from .coordinator import (
+    FloodCoordinator,
     ForecastCoordinator,
     ImageryCoordinator,
     LocationRuntimeData,
@@ -28,7 +38,12 @@ from .met import MetAuthError, MetClient, MetError
 _LOGGER = logging.getLogger(__name__)
 
 LOCATION_PLATFORMS: list[Platform] = [Platform.WEATHER]
-WARNINGS_PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.SELECT, Platform.IMAGE]
+WARNINGS_PLATFORMS: list[Platform] = [
+    Platform.BINARY_SENSOR,
+    Platform.IMAGE,
+    Platform.SELECT,
+    Platform.SENSOR,
+]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -45,6 +60,13 @@ def _platforms(entry: MalaysiaWeatherConfigEntry) -> list[Platform]:
 async def async_setup_entry(hass: HomeAssistant, entry: MalaysiaWeatherConfigEntry) -> bool:
     """Set up Malaysia Weather from a config entry."""
     if is_warnings_entry(entry):
+        flood_state = entry.options.get(CONF_FLOOD_STATE)
+        flood_stations = entry.options.get(CONF_FLOOD_STATIONS) or []
+        flood = (
+            FloodCoordinator(hass, entry, flood_state)
+            if flood_state and flood_state != NO_FLOOD_STATE and flood_stations
+            else None
+        )
         runtime = WarningsRuntimeData(
             warnings=warnings_coordinator(hass, entry),
             earthquake=earthquake_coordinator(hass, entry),
@@ -52,12 +74,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: MalaysiaWeatherConfigEnt
                 name: ImageryCoordinator(hass, entry, name, url)
                 for name, url in SATELLITE_URLS.items()
             },
+            flood=flood,
         )
         # Warnings must load; the others may be down without blocking setup
         await runtime.warnings.async_config_entry_first_refresh()
         await runtime.earthquake.async_refresh()
         for coordinator in runtime.imagery.values():
             await coordinator.async_refresh()
+        if runtime.flood is not None:
+            await runtime.flood.async_refresh()
         entry.runtime_data = runtime
     else:
         location_id = entry.data[CONF_LOCATION_ID]

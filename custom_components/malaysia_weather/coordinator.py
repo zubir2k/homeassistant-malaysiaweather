@@ -2,13 +2,12 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from dataclasses import dataclass, field
 from datetime import timedelta
-import logging
 from typing import Any
 
 import aiohttp
-
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
@@ -35,6 +34,7 @@ from .const import (
     MET_FORECAST_DAYS,
     MET_OBSERVATION_MAX_AGE,
     REQUEST_TIMEOUT,
+    UPDATE_INTERVAL_FLOOD,
     UPDATE_INTERVAL_FORECAST,
     UPDATE_INTERVAL_IMAGERY,
     UPDATE_INTERVAL_MET_FORECAST,
@@ -43,6 +43,7 @@ from .const import (
     WARNING_URL,
 )
 from .met import (
+    FloodStation,
     MetAuthError,
     MetClient,
     MetError,
@@ -423,6 +424,30 @@ class LocationRuntimeData:
     observation: MetObservationCoordinator | None = None
 
 
+class FloodCoordinator(DataUpdateCoordinator[dict[str, FloodStation]]):
+    """Poll JPS PublicInfoBanjir river water levels for one state."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, state: str) -> None:
+        """Initialize the flood coordinator."""
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name=f"malaysia_weather_flood_{state}",
+            update_interval=UPDATE_INTERVAL_FLOOD,
+        )
+        self.state = state
+        self._client = MetClient(hass)
+
+    async def _async_update_data(self) -> dict[str, FloodStation]:
+        """Fetch and index river stations by station_id."""
+        try:
+            stations = await self._client.async_get_flood_water_levels(self.state)
+        except MetError as err:
+            raise UpdateFailed(str(err)) from err
+        return {station.station_id: station for station in stations}
+
+
 @dataclass
 class WarningsRuntimeData:
     """Runtime data for the Warnings & Imagery entry."""
@@ -430,6 +455,7 @@ class WarningsRuntimeData:
     warnings: MalaysiaWeatherCoordinator
     earthquake: MalaysiaWeatherCoordinator
     imagery: dict[str, ImageryCoordinator] = field(default_factory=dict)
+    flood: FloodCoordinator | None = None
 
 
 type MalaysiaWeatherConfigEntry = ConfigEntry[LocationRuntimeData | WarningsRuntimeData]

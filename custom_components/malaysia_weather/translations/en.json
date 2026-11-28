@@ -52,6 +52,20 @@
         "data_description": {
           "marine_area": "Choose — for none."
         }
+      },
+      "flood_state": {
+        "title": "Flood monitoring (PublicInfoBanjir)",
+        "description": "Optionally pick a Malaysian state to monitor live JPS river water levels and flood alerts.",
+        "data": {
+          "flood_state": "State"
+        }
+      },
+      "flood_stations": {
+        "title": "River stations",
+        "description": "Select the river stations to monitor.",
+        "data": {
+          "flood_stations": "Stations"
+        }
       }
     },
     "error": {

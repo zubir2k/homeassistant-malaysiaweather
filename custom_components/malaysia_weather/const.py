@@ -9,6 +9,11 @@ DOMAIN: Final = "malaysia_weather"
 CONF_LOCATION_ID: Final = "location_id"
 CONF_LOCATION_NAME: Final = "location_name"
 
+# Flood monitoring (JPS PublicInfoBanjir, configured on Warnings & Imagery)
+CONF_FLOOD_STATE: Final = "flood_state"
+CONF_FLOOD_STATIONS: Final = "flood_stations"
+NO_FLOOD_STATE: Final = "none"
+
 # Optional MET Malaysia API key ("hybrid mode")
 CONF_API_KEY: Final = "api_key"  # same string as homeassistant.const.CONF_API_KEY
 CONF_MARINE_AREA: Final = "marine_area"
@@ -117,11 +122,14 @@ CONFIGURATION_URL: Final = "https://www.met.gov.my"
 UPDATE_INTERVAL_FORECAST: Final = timedelta(hours=1)
 UPDATE_INTERVAL_WARNINGS: Final = timedelta(minutes=5)
 UPDATE_INTERVAL_IMAGERY: Final = timedelta(minutes=5)
+UPDATE_INTERVAL_FLOOD: Final = timedelta(minutes=15)
 # MET issues the forecast once a day; 3 hours is plenty and keeps calls low
 UPDATE_INTERVAL_MET_FORECAST: Final = timedelta(hours=3)
 UPDATE_INTERVAL_MET_OBSERVATION: Final = timedelta(minutes=30)
 # Ignore observations older than this
 MET_OBSERVATION_MAX_AGE: Final = timedelta(hours=3)
+
+FLOOD_ATTRIBUTION: Final = "River water level data from JPS PublicInfoBanjir"
 
 REQUEST_TIMEOUT: Final = 15
 
