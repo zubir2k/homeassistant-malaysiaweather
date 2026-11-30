@@ -17,7 +17,7 @@
   "issue_tracker": "https://github.com/zubir2k/homeassistant-malaysiaweather/issues",
   "quality_scale": "bronze",
   "requirements": [
-    "python-metmalaysia>=0.2.0"
+    "python-metmalaysia>=0.2.1"
   ],
-  "version": "1.3.0"
+  "version": "1.3.1"
 }
