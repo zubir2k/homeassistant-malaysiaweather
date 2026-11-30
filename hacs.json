@@ -3,5 +3,6 @@
   "homeassistant": "2024.11.0",
   "country": "MY",
   "zip_release": true,
-  "filename": "malaysia_weather.zip"
+  "filename": "malaysia_weather.zip",
+  "render_readme": true
 }
