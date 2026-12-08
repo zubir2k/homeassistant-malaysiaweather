@@ -68,6 +68,7 @@ class WeatherWarningSensor(_WarningsSensor):
 
     _attr_translation_key = "weather_warning"
     _attr_unique_id = "malaysia_weather_warning"  # unchanged from v1.0.x
+    _unrecorded_attributes = frozenset({"text", "instruction", "heading_bm", "text_bm"})
 
     @property
     def native_value(self) -> str | None:
