@@ -52,6 +52,20 @@
         "data_description": {
           "marine_area": "Pilih — untuk tiada."
         }
+      },
+      "flood_state": {
+        "title": "Pemantauan banjir (PublicInfoBanjir)",
+        "description": "Pilih negeri di Malaysia jika mahu memantau paras air sungai JPS secara langsung dan amaran banjir.",
+        "data": {
+          "flood_state": "Negeri"
+        }
+      },
+      "flood_stations": {
+        "title": "Stesen sungai",
+        "description": "Pilih stesen sungai untuk dipantau.",
+        "data": {
+          "flood_stations": "Stesen"
+        }
       }
     },
     "error": {

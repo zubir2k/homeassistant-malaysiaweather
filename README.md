@@ -79,6 +79,12 @@ Without a key the integration works exactly as before, using the free [data.gov.
 
 If MET rejects the key later, or keeps failing, a repair appears under **Settings > System > Repairs**; the forecast carries on from data.gov.my.
 
+## 🗑️ Removal
+
+1. Go to **Settings > Devices & services**, select **Malaysia Weather**, open the three-dot menu on the entry, and click **Delete**.
+2. Open **HACS** (or **Settings > Marketplace** on HA 2026.11+), find **Malaysia Weather**, and select **Remove**.
+3. Restart Home Assistant.
+
 ## Main Contributors
 - [Dr. Yusri Salleh](https://github.com/kucau0901)
 - [Zubir Jamal](https://github.com/zubir2k)

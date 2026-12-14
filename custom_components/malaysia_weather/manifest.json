@@ -15,6 +15,10 @@
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/zubir2k/homeassistant-malaysiaweather/issues",
+  "loggers": [
+    "metmalaysia",
+    "custom_components.malaysia_weather"
+  ],
   "quality_scale": "silver",
   "requirements": [
     "python-metmalaysia>=0.2.1"
