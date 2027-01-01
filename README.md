@@ -91,3 +91,13 @@ If MET rejects the key later, or keeps failing, a repair appears under **Setting
 
 ## Credits
 ![logo](https://github.com/user-attachments/assets/eb467f55-6cb9-4420-ab5e-7bdd3b28be9c) Data provided by MET Malaysia via [data.gov.my](https://data.gov.my/) and, with your own key, the [MET Malaysia API](https://api.met.gov.my)
+
+## 📢 Join us
+
+<a href="https://home-assistant.my">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://home-assistant.my/badge/ha-malaysia-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="https://home-assistant.my/badge/ha-malaysia.png">
+    <img alt="Home Assistant Malaysia" src="https://home-assistant.my/badge/ha-malaysia.png" width="240">
+  </picture>
+</a>
